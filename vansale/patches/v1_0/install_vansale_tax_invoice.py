@@ -20,6 +20,9 @@ DOC_TYPE = "Sales Invoice"
 PRINT_FORMATS = (
     (FORMAT_NAME, DOC_TYPE),
     ("Vansale Payment Receipt", "Payment Entry"),
+    # A starting point for Vansale Settings "Statement print format" (not
+    # chosen by default: the app's own statement is used until one is).
+    ("Vansale Customer Statement", "Customer"),
 )
 
 
@@ -51,6 +54,11 @@ def upsert(format_name: str, doc_type: str) -> None:
         if doc.standard != "Yes":
             doc.standard = "Yes"
             changed = True
+        # "Custom Format" on: desk shows the HTML only then, and a Duplicate
+        # (standard No) prints its HTML instead of Frappe's plain layout.
+        if not doc.custom_format:
+            doc.custom_format = 1
+            changed = True
         if changed:
             doc.save(ignore_permissions=True)
         return
@@ -61,7 +69,7 @@ def upsert(format_name: str, doc_type: str) -> None:
     doc.module = "Vansale"
     doc.print_format_type = "Jinja"
     doc.standard = "Yes"
-    doc.custom_format = 0
+    doc.custom_format = 1
     doc.html = html
     doc.insert(ignore_permissions=True)
 

@@ -437,6 +437,12 @@ def print_formats(user: str | None = None) -> dict:
     }
 
 
+def statement_print_format(user: str | None = None) -> str | None:
+    """Print Format for the customer statement: van → Vansale Settings; none =
+    the app's own statement."""
+    return _van_or_global("statement_print_format", "statement_print_format", None, user)
+
+
 def print_behaviour(user: str | None = None) -> dict:
     """Print button / after-submit behaviour, copies and the PDF button: van → Vansale Settings."""
     flags = global_flags()

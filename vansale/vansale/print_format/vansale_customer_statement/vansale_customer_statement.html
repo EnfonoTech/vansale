@@ -1,0 +1,118 @@
+{#-
+  Customer statement for the van app (Vansale Settings → Statement print format).
+  A starting point: copy this format (Duplicate), change the copy and choose it.
+
+  The app fills doc.statement; opened from desk's Customer print menu it is empty.
+  doc.statement:
+    from_date, to_date, statement_date   dd-mm-yyyy
+    prepared_by, company, currency
+    customer_name, customer_no, mobile, vat, address
+    opening_balance, closing_balance, total_debit, total_credit
+    pending          collected, still a draft for the office (0 when none)
+    precision        decimals for amounts
+    rows             [{date, voucher_type, voucher_type_ar, voucher_no, mode, debit, credit, balance}]
+    summary          [{label, label_ar, amount}]  opening … closing
+    ar               Arabic for the labels used here
+  letter_head / footer: the default Letter Head (Print Settings "With Letter Head").
+-#}
+<style>
+  .vs-st { font-family: Arial, Tahoma, 'Segoe UI', sans-serif; font-size: 12px; color: #111; }
+  .vs-st h1 { text-align: center; font-size: 18px; margin: 8px 0 12px; }
+  .vs-st .ar { display: block; font-size: 0.85em; font-weight: 400; color: #444; }
+  .vs-st table.info { width: 100%; margin-bottom: 10px; }
+  .vs-st table.info > tbody > tr > td { width: 50%; vertical-align: top; }
+  .vs-st table.kv th { text-align: left; width: 130px; padding: 2px 6px 2px 0; vertical-align: top; }
+  .vs-st table.kv td { padding: 2px 4px; vertical-align: top; }
+  .vs-st table.grid { width: 100%; border-collapse: collapse; }
+  .vs-st table.grid th, .vs-st table.grid td { border: 1px solid #555; padding: 4px 5px; }
+  .vs-st table.grid thead th { background: #f0f0f0; text-align: center; }
+  .vs-st table.grid thead { display: table-header-group; }
+  .vs-st table.grid tr { page-break-inside: avoid; }
+  .vs-st .c { text-align: center; }
+  .vs-st .n { text-align: right; white-space: nowrap; }
+  .vs-st .mode { display: block; font-size: 0.85em; color: #555; }
+  .vs-st tr.edge td { background: #fafafa; font-weight: 700; }
+  .vs-st .currency { text-align: right; color: #555; margin: 0 0 3px; }
+  .vs-st .summary-title { text-align: center; font-weight: 700; margin: 14px 0 4px; }
+  .vs-st .pending { width: 100%; border: 1px dashed #999; margin-top: 8px; }
+  .vs-st .pending td { padding: 5px 8px; }
+</style>
+{%- set s = doc.statement -%}
+{%- if not s -%}
+<p style="text-align:center; color:#777; margin:2rem 0;">
+  This format prints the customer statement from the van app (Customer → Statement).
+</p>
+{%- else -%}
+{%- set ar = s.ar or {} -%}
+{%- set p = s.precision or 2 -%}
+<div class="vs-st">
+  {%- if letter_head and not no_letterhead %}<div class="letter-head">{{ letter_head }}</div>{% endif %}
+  <h1>Statement of Account - <span dir="rtl">{{ ar.get("Statement of Account", "") }}</span></h1>
+
+  <table class="info"><tr>
+    <td><table class="kv">
+      <tr><th>From Date<span class="ar">{{ ar.get("From Date", "") }}</span></th><td>{{ s.from_date }}</td></tr>
+      <tr><th>To Date<span class="ar">{{ ar.get("To Date", "") }}</span></th><td>{{ s.to_date }}</td></tr>
+      <tr><th>Prepared By<span class="ar">{{ ar.get("Prepared By", "") }}</span></th><td>{{ s.prepared_by }}</td></tr>
+      <tr><th>Statement Date<span class="ar">{{ ar.get("Statement Date", "") }}</span></th><td>{{ s.statement_date }}</td></tr>
+    </table></td>
+    <td><table class="kv">
+      <tr><th>Customer Name<span class="ar">{{ ar.get("Customer Name", "") }}</span></th><td dir="auto">{{ s.customer_name }}</td></tr>
+      {%- if s.customer_no and s.customer_no.strip() != s.customer_name %}
+      <tr><th>Customer No.<span class="ar">{{ ar.get("Customer No.", "") }}</span></th><td>{{ s.customer_no }}</td></tr>
+      {%- endif %}
+      {%- if s.mobile %}
+      <tr><th>Mobile<span class="ar">{{ ar.get("Mobile", "") }}</span></th><td>{{ s.mobile }}</td></tr>
+      {%- endif %}
+      <tr><th>Customer VAT<span class="ar">{{ ar.get("Customer VAT", "") }}</span></th><td>{{ s.vat or "" }}</td></tr>
+      <tr><th>Customer Address<span class="ar">{{ ar.get("Customer Address", "") }}</span></th><td>{{ s.address or "" }}</td></tr>
+    </table></td>
+  </tr></table>
+
+  <p class="currency">{{ s.currency }}</p>
+  <table class="grid">
+    <thead><tr>
+      <th style="width:12%">Date<span class="ar">{{ ar.get("Date", "") }}</span></th>
+      <th style="width:17%">Voucher Type<span class="ar">{{ ar.get("Voucher Type", "") }}</span></th>
+      <th style="width:23%">Voucher No<span class="ar">{{ ar.get("Voucher No", "") }}</span></th>
+      <th style="width:16%">Debit<span class="ar">{{ ar.get("Debit", "") }}</span></th>
+      <th style="width:16%">Credit<span class="ar">{{ ar.get("Credit", "") }}</span></th>
+      <th style="width:16%">Balance<span class="ar">{{ ar.get("Balance", "") }}</span></th>
+    </tr></thead>
+    <tbody>
+      <tr class="edge"><td colspan="3" class="c">Opening Balance<span class="ar">{{ ar.get("Opening Balance", "") }}</span></td>
+        <td></td><td></td><td class="n">{{ frappe.utils.fmt_money(s.opening_balance, p) }}</td></tr>
+      {%- for r in s.rows %}
+      <tr>
+        <td class="c">{{ r.date }}</td>
+        <td class="c">{{ r.voucher_type }}{% if r.voucher_type_ar %}<span class="ar">{{ r.voucher_type_ar }}</span>{% endif %}{% if r.mode %}<span class="mode">{{ r.mode }}</span>{% endif %}</td>
+        <td class="c">{{ r.voucher_no }}</td>
+        <td class="n">{{ frappe.utils.fmt_money(r.debit, p) if r.debit else "" }}</td>
+        <td class="n">{{ frappe.utils.fmt_money(r.credit, p) if r.credit else "" }}</td>
+        <td class="n">{{ frappe.utils.fmt_money(r.balance, p) }}</td>
+      </tr>
+      {%- else %}
+      <tr><td colspan="6" class="c" style="color:#777; padding:10px;">No transactions in this period.<span class="ar">{{ ar.get("No transactions in this period.", "") }}</span></td></tr>
+      {%- endfor %}
+      <tr class="edge"><td colspan="3" class="c">Closing Balance<span class="ar">{{ ar.get("Closing Balance", "") }}</span></td>
+        <td class="n">{{ frappe.utils.fmt_money(s.total_debit, p) }}</td>
+        <td class="n">{{ frappe.utils.fmt_money(s.total_credit, p) }}</td>
+        <td class="n">{{ frappe.utils.fmt_money(s.closing_balance, p) }}</td></tr>
+    </tbody>
+  </table>
+
+  {%- if s.pending %}
+  <table class="pending"><tr>
+    <td>Collected, awaiting office approval<span class="ar">{{ ar.get("Collected, awaiting office approval", "") }}</span></td>
+    <td class="n"><strong>{{ s.currency }} {{ frappe.utils.fmt_money(s.pending, p) }}</strong></td>
+  </tr></table>
+  {%- endif %}
+
+  <div class="summary-title">Account Summary <span dir="rtl">{{ ar.get("Account Summary", "") }}</span></div>
+  <table class="grid">
+    <thead><tr>{% for x in s.summary %}<th>{{ x.label }}<span class="ar">{{ x.label_ar }}</span></th>{% endfor %}</tr></thead>
+    <tbody><tr>{% for x in s.summary %}<td class="c"><strong>{{ frappe.utils.fmt_money(x.amount, p) }}</strong></td>{% endfor %}</tr></tbody>
+  </table>
+  {%- if footer and not no_letterhead %}<div class="letter-head-footer" style="margin-top:12px;">{{ footer }}</div>{% endif %}
+</div>
+{%- endif -%}

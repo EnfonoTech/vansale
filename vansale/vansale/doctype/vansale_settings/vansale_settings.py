@@ -15,10 +15,11 @@ CACHE_KEY = "vansale_settings_flags"
 
 
 def validate_print_formats(doc) -> None:
-    """The invoice / receipt print format must be one for that doctype."""
+    """The invoice / receipt / statement print format must be one for that doctype."""
     for fieldname, doctype in (
         ("invoice_print_format", "Sales Invoice"),
         ("receipt_print_format", "Payment Entry"),
+        ("statement_print_format", "Customer"),
     ):
         fmt = doc.get(fieldname)
         if fmt and frappe.db.get_value("Print Format", fmt, "doc_type") != doctype:
@@ -77,6 +78,8 @@ def global_flags() -> dict:
         "stock_source": "Bin",
         "invoice_print_format": None,
         "receipt_print_format": None,
+        # Customer statement: none = the app's own layout.
+        "statement_print_format": None,
         "allow_split_payment": False,
         "allow_return_without_invoice": False,
         "direct_print": False,
@@ -108,6 +111,7 @@ def global_flags() -> dict:
             "default_payment_type",
             "invoice_print_format",
             "receipt_print_format",
+            "statement_print_format",
         ):
             if row.get(key):
                 flags[key] = row[key]

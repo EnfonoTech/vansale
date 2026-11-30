@@ -789,6 +789,33 @@ _NOT_SYSTEM_NOTE = """
 """
 
 
+def _render_statement_format(print_format: str, cust, data) -> Optional[str]:
+    """The statement in a desk Print Format (Jinja, for Customer): desk's
+    print view with the figures on `doc.statement` (see the shipped
+    "Vansale Customer Statement" for every field). A format that fails to
+    render is logged and the app's own statement is used instead, so the
+    salesmen are not left without one."""
+    from frappe.utils import escape_html, scrub_urls
+    from frappe.www.printview import get_print_format_doc, get_print_style, get_rendered_template, set_link_titles
+
+    cust.statement = data
+    try:
+        fmt = get_print_format_doc(print_format, meta=cust.meta)
+        set_link_titles(cust)
+        body = get_rendered_template(doc=cust, print_format=fmt, meta=cust.meta)
+        style = get_print_style(print_format=fmt)
+    except Exception:
+        frappe.log_error(title=f"Vansale statement print format {print_format}")
+        return None
+    # A self-contained page (no links to the site's CSS): the PDF renderer and
+    # the APK's WebView don't fetch them reliably. Letter head images inline.
+    html = f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>Statement — {escape_html(data.customer_name or cust.name)}</title>
+<style>{style}</style></head>
+<body><div class="print-format">{_inline_public_images(body)}</div></body></html>"""
+    return scrub_urls(html)
+
+
 def _statement_letter_head(company: str, cust) -> tuple[str, str]:
     """(header, footer) HTML of the company's default Letter Head, else the
     site's default one; ("", "") when there is none."""
@@ -1003,11 +1030,44 @@ def _build_statement_html(name: str, from_date: str | None, to_date: str | None)
     def amount(x: float) -> str:
         return fmt(x) if x else ""
 
-    lh_header, lh_footer = _statement_letter_head(company, cust)
-    display_name, other_name = _display_names(cust)
     vat = _vat_field()
     vat_no = (cust.get(vat) if vat else None) or cust.tax_id
     address = _statement_address(cust)
+
+    # A statement print format chosen in Vansale Settings / the van: rendered
+    # by desk's print view with the figures on `doc.statement`.
+    from vansale.api.me import statement_print_format
+
+    chosen = statement_print_format()
+    if chosen:
+        summary = [
+            ("Opening Balance", opening_balance), ("Invoices", totals["invoices"]),
+            ("Collections", totals["collections"]), ("Credit Notes", totals["credit_notes"]),
+        ]
+        if abs(totals["adjustments"]) >= 0.005:
+            summary.append(("Adjustments", totals["adjustments"]))
+        summary.append(("Closing Balance", closing))
+        data = frappe._dict(
+            from_date=d(from_date), to_date=d(to_date), statement_date=d(frappe.utils.today()),
+            prepared_by=get_fullname(frappe.session.user), company=company, currency=currency,
+            customer_name=(cust.customer_name or cust.name).strip(), customer_no=cust.name,
+            mobile=cust.mobile_no, vat=vat_no, address=address,
+            opening_balance=opening_balance, closing_balance=closing,
+            total_debit=total_debit, total_credit=total_credit, pending=pending, precision=decimals,
+            rows=[
+                frappe._dict(date=d(r["date"]), voucher_type=r["label"], voucher_type_ar=_AR.get(r["label"], ""),
+                             voucher_no=r["ref"], mode=r["mode"], debit=r["debit"], credit=r["credit"],
+                             balance=r["balance"])
+                for r in rows
+            ],
+            summary=[frappe._dict(label=k, label_ar=_AR.get(k, ""), amount=v) for k, v in summary],
+            ar=_AR,
+        )
+        rendered = _render_statement_format(chosen, cust, data)
+        if rendered:
+            return rendered
+
+    lh_header, lh_footer = _statement_letter_head(company, cust)
 
     left = [
         ("From Date", d(from_date)),
@@ -1015,10 +1075,13 @@ def _build_statement_html(name: str, from_date: str | None, to_date: str | None)
         ("Prepared By", esc(get_fullname(frappe.session.user))),
         ("Statement Date", d(frappe.utils.today())),
     ]
-    right = [("Customer Name", esc(display_name) + (f"<br><span dir='auto'>{esc(other_name)}</span>" if other_name else ""))]
+    # The customer's own name (Arabic or English, as entered), not the title /
+    # second name shown in the app's lists.
+    customer_name = (cust.customer_name or cust.name).strip()
+    right = [("Customer Name", f"<span dir='auto'>{esc(customer_name)}</span>")]
     # The ID only when it is not just the name again (Badria's names carry
     # stray spaces / tabs, so compare trimmed).
-    if cust.name.strip() not in {(n or "").strip() for n in (cust.customer_name, display_name, other_name)}:
+    if cust.name.strip() != customer_name:
         right.append(("Customer No.", esc(cust.name)))
     if cust.mobile_no:
         right.append(("Mobile", esc(cust.mobile_no)))
@@ -1061,7 +1124,7 @@ def _build_statement_html(name: str, from_date: str | None, to_date: str | None)
     )
 
     html = f"""<!doctype html>
-<html><head><meta charset="utf-8"><title>Statement — {esc(display_name)}</title>
+<html><head><meta charset="utf-8"><title>Statement — {esc(customer_name)}</title>
 <style>
   @page {{ size: A4; margin: 12mm 10mm; }}
   body {{ font-family: Arial, Tahoma, 'Segoe UI', sans-serif; padding: 1.2rem; color: #111; font-size: 12px; }}

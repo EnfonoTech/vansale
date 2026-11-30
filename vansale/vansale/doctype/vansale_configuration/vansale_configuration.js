@@ -103,4 +103,7 @@ function vansale_filter_print_formats(frm) {
 	frm.set_query("receipt_print_format", () => ({
 		filters: { doc_type: "Payment Entry", disabled: 0 },
 	}));
+	frm.set_query("statement_print_format", () => ({
+		filters: { doc_type: "Customer", disabled: 0 },
+	}));
 }

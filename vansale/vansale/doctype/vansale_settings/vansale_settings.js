@@ -7,6 +7,9 @@ frappe.ui.form.on("Vansale Settings", {
 		frm.set_query("receipt_print_format", () => ({
 			filters: { doc_type: "Payment Entry", disabled: 0 },
 		}));
+		frm.set_query("statement_print_format", () => ({
+			filters: { doc_type: "Customer", disabled: 0 },
+		}));
 	},
 	// "PDF same as browser print": Chromium + fonts on the server (vansale/pdf_engine.py).
 	refresh(frm) {

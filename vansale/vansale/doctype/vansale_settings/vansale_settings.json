@@ -32,6 +32,7 @@
   "invoice_print_format",
   "column_break_print",
   "receipt_print_format",
+  "statement_print_format",
   "section_break_print_behaviour",
   "direct_print",
   "print_after_submit",
@@ -218,6 +219,12 @@
    "options": "Print Format"
   },
   {
+   "fieldname": "statement_print_format",
+   "fieldtype": "Link",
+   "label": "Statement print format",
+   "options": "Print Format"
+  },
+  {
    "fieldname": "section_break_print_behaviour",
    "fieldtype": "Section Break"
   },
@@ -315,7 +322,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vansale",
  "name": "Vansale Settings",
