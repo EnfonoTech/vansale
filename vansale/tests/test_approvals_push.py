@@ -388,7 +388,9 @@ class TestSendForAction(PushCase):
         self.readers = {SARA}
         self.has_permission = self._patch(
             "frappe.has_permission",
-            side_effect=lambda dt, ptype, doc=None, user=None, **kwargs: user in self.readers,
+            # frappe.has_permission's real signature (v15): an unknown keyword is a TypeError there,
+            # which the code under test turns into "may not read", so the stub must not accept more
+            side_effect=lambda dt, ptype, doc=None, user=None, throw=False: user in self.readers,
         )
         self._patch("vansale.steelforce.approvals_push.get_url", return_value="http://sft.example.com")
         self.subs = [sub("s1", SARA), sub("s2", SARA, APPLE), sub("o1", OMAR), sub("a1", ALI)]
@@ -466,7 +468,7 @@ class TestSendForAction(PushCase):
         asked = {c.kwargs["user"]: c.kwargs for c in self.has_permission.call_args_list}
         self.assertEqual(set(asked), {SARA, OMAR})    # ali (the submitter) is never asked
         for kwargs in asked.values():
-            self.assertIs(kwargs["raise_exception"], False)
+            self.assertFalse(kwargs.get("throw", False))
             self.assertEqual(kwargs["doc"], "SI-1")
 
     def test_a_user_the_action_is_pinned_to_still_gets_the_generic_line(self):

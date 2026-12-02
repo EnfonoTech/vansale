@@ -398,7 +398,7 @@ def _payload_for(action, doctype: str, docname: str, user: str, language: Option
         if not approvals._pm().can_act_on(action, user):
             return None
         try:
-            can_read = bool(frappe.has_permission(doctype, "read", doc=docname, user=user, raise_exception=False))
+            can_read = bool(frappe.has_permission(doctype, "read", doc=docname, user=user))
         except Exception:
             can_read = False
         if not should_push(can_read, action.get("assigned_to"), user):
