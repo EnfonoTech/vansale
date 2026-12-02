@@ -6,9 +6,11 @@ endpoint and keys to `push_subscribe`; the rows live in "Vansale Push
 Subscription", one per endpoint, always owned by the signed-in user. When
 Permission Manager (PM) inserts an Open action, `notify_new_action` (a
 `doc_events` hook) queues `send_for_action`, which sends one VAPID-signed push
-per subscription of each subscribed user PM lets act on that action. Only the
-document type and name leave the server, and only to someone who may read the
-document; everyone else gets a generic line.
+per subscription of each subscribed user PM lets act on that action and who may
+open the document (their Company / Branch permissions apply, as in the inbox).
+Only the document type and name leave the server. A person the action is
+pinned to by name still gets a generic line when they may not read it; a role
+holder who may not open the document gets nothing.
 
 Keys: `bench --site X execute vansale.steelforce.approvals_push.setup_keys`
 writes `vansale_vapid_private_key` / `vansale_vapid_public_key` to the site
@@ -124,6 +126,17 @@ def wants_push(user: str, for_submitter: str, is_adhoc: bool) -> bool:
     """False for the person who submitted the document, unless the action is an
     ad hoc one (a forward may land back with them)."""
     return bool(is_adhoc) or user != cstr(for_submitter)
+
+
+def should_push(can_read: bool, assigned_to: str, user: str) -> bool:
+    """Whether `user` is pushed: only when they may open the document, or the
+    action is pinned to them by name (the approver matrix, a reassignment, a
+    forward). A role is site-wide, so an action offered to a role reaches
+    holders in every company; one who may not open the document (their
+    Company / Branch permissions, the doctype's rules) is not told it exists,
+    the same as in the inbox. A pinned person is a deliberate choice, so they
+    still get the generic line."""
+    return bool(can_read) or cstr(assigned_to) == cstr(user)
 
 
 def vapid_subject(url: str) -> str:
@@ -377,15 +390,19 @@ def send_for_action(action_name: str) -> None:
 
 def _payload_for(action, doctype: str, docname: str, user: str, language: Optional[str]) -> Optional[dict]:
     """The push for `user`, or None when PM does not let them act on the
-    action (or asking failed). Worded in the user's language."""
+    action, they may not open the document and the action is not pinned to
+    them (see `should_push`), or asking failed. Worded in the user's
+    language."""
     previous_lang = getattr(frappe.local, "lang", None)
     try:
         if not approvals._pm().can_act_on(action, user):
             return None
         try:
-            can_read = bool(frappe.has_permission(doctype, "read", doc=docname, user=user))
+            can_read = bool(frappe.has_permission(doctype, "read", doc=docname, user=user, raise_exception=False))
         except Exception:
             can_read = False
+        if not should_push(can_read, action.get("assigned_to"), user):
+            return None
         frappe.local.lang = cstr(language) or previous_lang or "en"
         return build_payload(doctype, docname, action.name, can_read)
     except Exception:

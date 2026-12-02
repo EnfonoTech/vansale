@@ -141,10 +141,16 @@ no endpoint takes a user as an argument.
   write it with `ignore_permissions=True` after fixing the user to the session.
 - `notify_new_action` (hook `PM Workflow Action` `after_insert`) never raises into
   PM's save and queues `send_for_action`. The worker pushes only to opted-in,
-  enabled System Users that PM's `_can_act_on` lets act on the action (a System
-  Manager who opted in therefore hears about everything, as their inbox lists),
-  never for a hidden type. Only the document type and name leave the server, and
-  only for a recipient who may read that document; anyone else gets a generic line.
+  enabled System Users that PM's `_can_act_on` lets act on the action and who may
+  open the document (a System Manager who opted in hears about everything their
+  Company / Branch permissions let them open, as their inbox lists), never for a
+  hidden type. A role is site-wide, so an action offered to a role used to reach
+  holders in every company: a holder who may not open the document now gets
+  nothing (`should_push`). Only the document type and name leave the server, and
+  only for a recipient who may read that document. The one exception is a person
+  the action is pinned to by name (the approver matrix, a reassignment, a
+  forward): if they may not read it they still get a generic line, as the same
+  row stays in their inbox.
 - The VAPID private key lives in the site config (`vansale_vapid_private_key`),
   never in a response or a log; the VAPID subject is the site's https URL, never a
   person's email. `setup_keys(force=1)` deletes every subscription.

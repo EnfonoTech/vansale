@@ -125,6 +125,16 @@ class TestPureHelpers(SiteFreeCase):
         self.assertEqual(push.failure_outcome(None, 4), "delete")
         self.assertEqual(push.failure_outcome(429, 4), "delete")
 
+    def test_should_push(self):
+        # may open the document: pushed, pinned or not
+        self.assertTrue(push.should_push(True, None, OMAR))
+        self.assertTrue(push.should_push(True, SARA, OMAR))
+        # may not open it: only the person the action is pinned to by name
+        self.assertFalse(push.should_push(False, None, OMAR))
+        self.assertFalse(push.should_push(False, "", OMAR))
+        self.assertFalse(push.should_push(False, SARA, OMAR))
+        self.assertTrue(push.should_push(False, OMAR, OMAR))
+
     def test_wants_push(self):
         self.assertFalse(push.wants_push(SARA, SARA, False))
         self.assertTrue(push.wants_push(SARA, SARA, True))
@@ -377,7 +387,8 @@ class TestSendForAction(PushCase):
         self._patch("vansale.steelforce.approvals._pm", return_value=self.pm)
         self.readers = {SARA}
         self.has_permission = self._patch(
-            "frappe.has_permission", side_effect=lambda dt, ptype, doc=None, user=None: user in self.readers
+            "frappe.has_permission",
+            side_effect=lambda dt, ptype, doc=None, user=None, **kwargs: user in self.readers,
         )
         self._patch("vansale.steelforce.approvals_push.get_url", return_value="http://sft.example.com")
         self.subs = [sub("s1", SARA), sub("s2", SARA, APPLE), sub("o1", OMAR), sub("a1", ALI)]
@@ -409,14 +420,12 @@ class TestSendForAction(PushCase):
         self.assertEqual(self.user_filters["enabled"], 1)
         self.assertEqual(self.user_filters["user_type"], "System User")
         sends = self.sends()
-        # ali is the submitter of a non-ad-hoc action: no push.
-        self.assertEqual([s["subscription_info"]["endpoint"] for s in sends], [FCM, APPLE, FCM])
+        # ali is the submitter of a non-ad-hoc action: no push. omar may act on
+        # it through his role but may not open the document: no push either.
+        self.assertEqual([s["subscription_info"]["endpoint"] for s in sends], [FCM, APPLE])
         sara = json.loads(sends[0]["data"])
         self.assertEqual(sara["url"], "/vansale/approvals/Sales%20Invoice/SI-1")
         self.assertEqual(sara["body"], "Sales Invoice SI-1")
-        omar = json.loads(sends[2]["data"])
-        self.assertEqual(omar["url"], "/vansale/approvals")
-        self.assertNotIn("SI-1", sends[2]["data"])
         for s in sends:
             self.assertEqual(s["vapid_private_key"], "PRIVATE-SECRET")
             self.assertEqual(s["vapid_claims"], {"sub": "https://sft.example.com"})
@@ -430,15 +439,54 @@ class TestSendForAction(PushCase):
     def test_success_records_last_ok(self):
         push.send_for_action("ACT-1")
         updated = [c.args for c in frappe.local.db.set_value.call_args_list]
-        self.assertEqual([args[1] for args in updated], ["s1", "s2", "o1"])
+        self.assertEqual([args[1] for args in updated], ["s1", "s2"])
         for args in updated:
             self.assertEqual(args[2]["failures"], 0)
             self.assertIn("last_ok", args[2])
 
     def test_adhoc_action_reaches_submitter(self):
         self.action["is_adhoc"] = 1
+        self.readers = {SARA, ALI}
         push.send_for_action("ACT-1")
-        self.assertEqual(len(self.sends()), 4)
+        # sara's two devices and ali's one; omar may not open the document
+        self.assertEqual(len(self.sends()), 3)
+
+    def test_role_holder_who_cannot_open_the_document_gets_nothing(self):
+        push.send_for_action("ACT-1")
+        self.assertNotIn(
+            "o1", [c.args[1] for c in frappe.local.db.set_value.call_args_list]
+        )
+        self.assertEqual(len(self.sends()), 2)    # sara's devices only
+        for send in self.sends():
+            self.assertNotIn("A document is waiting", send["data"])
+        self.log_error.assert_not_called()
+
+    def test_readability_is_asked_per_user_without_raising(self):
+        push.send_for_action("ACT-1")
+        asked = {c.kwargs["user"]: c.kwargs for c in self.has_permission.call_args_list}
+        self.assertEqual(set(asked), {SARA, OMAR})    # ali (the submitter) is never asked
+        for kwargs in asked.values():
+            self.assertIs(kwargs["raise_exception"], False)
+            self.assertEqual(kwargs["doc"], "SI-1")
+
+    def test_a_user_the_action_is_pinned_to_still_gets_the_generic_line(self):
+        # the approver matrix / a reassignment named omar: his choice, not a role broadcast
+        self.action["assigned_to"] = OMAR
+        push.send_for_action("ACT-1")
+        sends = self.sends()
+        self.assertEqual(len(sends), 3)
+        omar = [s for s in sends if s["subscription_info"]["endpoint"] == FCM][-1]
+        data = json.loads(omar["data"])
+        self.assertEqual(data["url"], "/vansale/approvals")
+        self.assertNotIn("SI-1", omar["data"])
+
+    def test_a_role_holder_who_may_open_it_is_pushed_with_the_link(self):
+        self.readers = {SARA, OMAR}
+        push.send_for_action("ACT-1")
+        sends = self.sends()
+        self.assertEqual(len(sends), 3)
+        omar = json.loads(sends[2]["data"])
+        self.assertEqual(omar["url"], "/vansale/approvals/Sales%20Invoice/SI-1")
 
     def test_users_pm_refuses_or_disabled_get_nothing(self):
         self.can_act = {OMAR}
@@ -449,6 +497,7 @@ class TestSendForAction(PushCase):
 
     def test_language_follows_recipient_and_is_restored(self):
         frappe.local.lang = "en"
+        self.readers = {SARA, OMAR}
         push.send_for_action("ACT-1")
         self.assertEqual(frappe.local.lang, "en")
         translate = self._patch("vansale.steelforce.approvals_push.build_payload", wraps=push.build_payload)
@@ -465,6 +514,7 @@ class TestSendForAction(PushCase):
                 raise FakeWebPushException("gone", response=response(410))
 
         self.webpush_module.webpush.side_effect = fail_first
+        self.readers = {SARA, OMAR}
         push.send_for_action("ACT-1")
         self.assertEqual(len(self.sends()), 3)
         frappe.local.db.delete.assert_called_once_with(push.SUBSCRIPTION, {"name": "s1"})
@@ -474,6 +524,7 @@ class TestSendForAction(PushCase):
     def test_other_failures_counted_then_deleted_one_log(self):
         self.subs = [sub("s1", SARA, failures=0), sub("s2", SARA, APPLE, failures=4), sub("o1", OMAR)]
         self.webpush_module.webpush.side_effect = ConnectionError("timeout")
+        self.readers = {SARA, OMAR}
         push.send_for_action("ACT-1")
         frappe.local.db.set_value.assert_any_call(push.SUBSCRIPTION, "s1", "failures", 1, update_modified=False)
         frappe.local.db.set_value.assert_any_call(push.SUBSCRIPTION, "o1", "failures", 1, update_modified=False)
