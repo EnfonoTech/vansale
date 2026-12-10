@@ -2,7 +2,7 @@
 import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { approvalsOnly } from "@/features/approvals/inbox";
+import { withoutVan } from "@/features/shell";
 import { useApprovalsStore } from "@/stores/approvals";
 import { useSessionStore } from "@/stores/session";
 import Icon from "./Icon.vue";
@@ -15,7 +15,7 @@ const { t } = useI18n();
 
 interface Tab {
   name: string;
-  icon: "home" | "route" | "stock" | "invoice" | "customer" | "more" | "approval";
+  icon: "home" | "route" | "stock" | "invoice" | "customer" | "more" | "approval" | "truck";
   label: string;
   routes: string[];
   /** A number on the icon (the count waiting), or a plain dot, or nothing. */
@@ -32,26 +32,30 @@ const showMoreDot = computed(() => session.approvalsEnabled && approvals.badge >
  * the More tab's, or whichever tab does not own it highlights wrongly.
  */
 const tabs = computed<Tab[]>(() => {
-  // No van setup: the app is Approvals and More, and no van screen is offered.
-  if (approvalsOnly(session)) {
-    return [
-      {
+  // No van setup: the app is their Vehicle and/or Approvals, and More; no van screen is offered.
+  if (withoutVan(session)) {
+    const own: Tab[] = [];
+    if (session.vehicleEnabled) {
+      own.push({ name: "vehicle", icon: "truck", label: t("vehicle.nav"), routes: ["vehicle"] });
+    }
+    if (session.approvalsEnabled) {
+      own.push({
         name: "approvals",
         icon: "approval",
         label: t("approvalsInbox.nav.approvals"),
         routes: ["approvals", "approval-detail"],
         count: approvals.badge,
-      },
-      { name: "more", icon: "more", label: "More", routes: ["more"] },
-    ];
+      });
+    }
+    return [...own, { name: "more", icon: "more", label: "More", routes: ["more"] }];
   }
   const fourth: Tab = session.routeEnabled
     ? { name: "route-today", icon: "route", label: "Route", routes: ["route-today"] }
     : { name: "van-stock", icon: "stock", label: "Stock", routes: ["van-stock"] };
   // Approvals has no tab of its own for a van user: it lives under More.
   const moreRoutes = session.routeEnabled
-    ? ["more", "van-stock", "sync-errors", "approvals", "approval-detail"]
-    : ["more", "sync-errors", "approvals", "approval-detail"];
+    ? ["more", "van-stock", "sync-errors", "approvals", "approval-detail", "vehicle"]
+    : ["more", "sync-errors", "approvals", "approval-detail", "vehicle"];
   return [
     { name: "dashboard", icon: "home", label: "Home", routes: ["dashboard"] },
     {

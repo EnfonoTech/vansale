@@ -81,6 +81,8 @@ export interface ConfigDefaults {
   selling_flow?: SellingFlow;
   /** Approvals (Permission Manager) are installed on the site. Missing on older servers = off. */
   approvals?: { enabled: boolean };
+  /** The Vehicle screen (sf_fleet): the user is the Employee on a Vehicle. Missing on older servers = off. */
+  vehicle?: { enabled: boolean };
   /** Steel Force "Loyalty" written off at payment, up to `max`; null / missing = not offered.
    *  on_cash: a cash sale can carry it; on_collection: the collection screen can. A cheque always can. */
   loyalty?: { max: number; on_cash: boolean; on_collection: boolean } | null;

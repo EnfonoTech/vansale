@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { approvalsOnly } from "@/features/approvals/inbox";
+import { homeWithoutVan, withoutVan } from "@/features/shell";
 import { useApprovalsStore } from "@/stores/approvals";
 import { useSessionStore } from "@/stores/session";
 import {
@@ -92,21 +92,21 @@ async function load() {
 }
 
 // A user with no van setup has no Home: it reads van endpoints. The router
-// sends them to Approvals once their settings are known; this covers the
+// sends them to their first screen once their settings are known; this covers the
 // start-up where the settings arrive after Home has opened, and keeps Home
 // from reading anything before that.
 onMounted(async () => {
   if (!session.defaults) await session.refreshDefaults();
-  if (approvalsOnly(session)) {
-    void router.replace({ name: "approvals" });
+  if (withoutVan(session)) {
+    void router.replace({ name: homeWithoutVan(session) });
     return;
   }
   void load();
 });
 watch(
-  () => approvalsOnly(session),
+  () => withoutVan(session),
   (only) => {
-    if (only) void router.replace({ name: "approvals" });
+    if (only) void router.replace({ name: homeWithoutVan(session) });
   },
 );
 

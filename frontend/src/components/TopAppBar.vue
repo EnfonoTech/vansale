@@ -54,6 +54,7 @@ const TITLES: Record<string, string> = {
 /** Screens whose title is translated (the language files), so it is not in `TITLES`. */
 const TRANSLATED_TITLES: Record<string, string> = {
   approvals: "approvalsInbox.title",
+  vehicle: "vehicle.title",
   "approval-detail": "approvalsInbox.detailTitle",
 };
 
@@ -87,6 +88,7 @@ const PARENTS: Record<string, (r: RouteLike) => RouteTarget> = {
   "route-today": () => ({ name: "dashboard" }),
   "van-stock": () => ({ name: "dashboard" }),
   more: () => ({ name: "dashboard" }),
+  vehicle: () => ({ name: "more" }),
   "customer-new": () => ({ name: "customers" }),
   "customer-detail": () => ({ name: "customers" }),
   "customer-statement": (r) => ({

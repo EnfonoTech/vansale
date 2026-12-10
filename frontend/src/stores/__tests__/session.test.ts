@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { ConfigDefaults } from "@/api/me";
-import { approvalsOnly } from "@/features/approvals/inbox";
+import { withoutVan } from "@/features/shell";
 import { useSessionStore } from "../session";
 
 /** Settings as the server sends them: only the role flags matter here. */
 function settings(
-  flags: Partial<Pick<ConfigDefaults, "is_van_user" | "is_van_manager" | "is_system_manager" | "van_code" | "approvals">>,
+  flags: Partial<Pick<ConfigDefaults, "is_van_user" | "is_van_manager" | "is_system_manager" | "van_code" | "approvals" | "vehicle">>,
 ): ConfigDefaults {
   return { is_van_user: false, is_van_manager: false, van_code: null, ...flags } as ConfigDefaults;
 }
@@ -96,7 +96,7 @@ describe("hasVanShell", () => {
 });
 
 /** The shell decision the router, nav and Home take: the real store, the real rule. */
-describe("approvalsOnly with the session store", () => {
+describe("withoutVan with the session store", () => {
   beforeEach(() => {
     window.localStorage.clear();
     setActivePinia(createPinia());
@@ -108,49 +108,69 @@ describe("approvalsOnly with the session store", () => {
   it("a user with a van code but no van role keeps the van shell", () => {
     const session = useSessionStore();
     session.defaults = settings({ van_code: "VAN-01", ...on });
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
   });
 
   it("a user with no van at all and approvals on gets the approvals-only shell", () => {
     const session = useSessionStore();
     session.defaults = settings({ ...on });
-    expect(approvalsOnly(session)).toBe(true);
+    expect(withoutVan(session)).toBe(true);
   });
 
   it("a System Manager with no van setup keeps the van shell and still has approvals", () => {
     const session = useSessionStore();
     session.defaults = settings({ is_system_manager: true, ...on });
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
     expect(session.approvalsEnabled).toBe(true);
   });
 
   it("a plain approver with none of the van signs and approvals on is approvals-only", () => {
     const session = useSessionStore();
     session.defaults = settings({ is_system_manager: false, van_code: null, ...on });
-    expect(approvalsOnly(session)).toBe(true);
+    expect(withoutVan(session)).toBe(true);
   });
 
   it("with Permission Manager off (approvals disabled) nobody gets the approvals-only shell", () => {
     const session = useSessionStore();
     session.defaults = settings(off);
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
     session.defaults = settings({ van_code: "VAN-01", ...off });
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
     session.defaults = settings({ is_system_manager: false, ...off });
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
   });
 
   it("an older server that sends no approvals flag counts as Permission Manager off", () => {
     const session = useSessionStore();
     session.defaults = settings({});
     expect(session.approvalsEnabled).toBe(false);
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
+  });
+
+  it("a driver with no van gets the shell even where approvals are off, with the vehicle as home", () => {
+    const session = useSessionStore();
+    session.defaults = settings({ vehicle: { enabled: true }, ...off });
+    expect(session.vehicleEnabled).toBe(true);
+    expect(withoutVan(session)).toBe(true);
+  });
+
+  it("a van salesman who drives keeps the van shell", () => {
+    const session = useSessionStore();
+    session.defaults = settings({ is_van_user: true, vehicle: { enabled: true }, ...on });
+    expect(session.vehicleEnabled).toBe(true);
+    expect(withoutVan(session)).toBe(false);
+  });
+
+  it("an older server that sends no vehicle flag counts as no vehicle", () => {
+    const session = useSessionStore();
+    session.defaults = settings({ ...off });
+    expect(session.vehicleEnabled).toBe(false);
   });
 
   it("unloaded settings (defaults null) count as van and are never approvals-only", () => {
     const session = useSessionStore();
     expect(session.defaults).toBeNull();
     expect(session.hasVanShell).toBe(true);
-    expect(approvalsOnly(session)).toBe(false);
+    expect(withoutVan(session)).toBe(false);
   });
 });

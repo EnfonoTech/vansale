@@ -1,14 +1,14 @@
 /**
  * A user without the van app may open only a short list of screens. The list
  * is a rule over route names, so a screen added later is a van screen (and
- * sent to Approvals) until someone says otherwise here.
+ * sent to the user's first screen) until someone says otherwise here.
  */
 import { describe, expect, it } from "vitest";
-import { routeAllowedWithoutVan } from "@/features/approvals/inbox";
+import { routeAllowedWithoutVan } from "@/features/shell";
 import { router } from "../router";
 
 describe("the route table, for a user without the van app", () => {
-  it("opens only approvals, the approval detail, more and the sign-in screens", () => {
+  it("opens only the vehicle, approvals, the approval detail, more and the sign-in screens", () => {
     const names = router
       .getRoutes()
       .map((route) => route.name)
@@ -21,6 +21,7 @@ describe("the route table, for a user without the van app", () => {
       "more",
       "pin",
       "setup",
+      "vehicle",
     ]);
   });
 });

@@ -109,6 +109,8 @@ export const useSessionStore = defineStore("session", {
           ),
     /** Approvals (Permission Manager) are on for this site; off on older servers. */
     approvalsEnabled: (s) => s.defaults?.approvals?.enabled === true,
+    /** The user drives a vehicle (sf_fleet): the Vehicle screen is theirs; off on older servers. */
+    vehicleEnabled: (s) => s.defaults?.vehicle?.enabled === true,
     requireLocation: (s) => Boolean(s.defaults?.require_location),
     /**
      * Route planning is opt-out per van. Defaults to true while `defaults`

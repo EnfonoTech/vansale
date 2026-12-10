@@ -107,30 +107,7 @@ export function parseServerTime(stamp: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/**
- * The app is Approvals and More only, and no van endpoint is called: the user
- * has no van app (neither Van User, Van Manager nor an assigned van: the
- * session's `hasVanShell`) AND the site has approvals for them
- * (`approvalsEnabled`). Without Permission Manager there would be nothing to
- * show in that shell, so nobody is moved into it: a site that does not have
- * approvals keeps the van shell for everyone. Unknown until the user's
- * settings have loaded (`defaults` is null): nobody is moved by a guess.
- */
-export function approvalsOnly(session: {
-  defaults: unknown;
-  hasVanShell: boolean;
-  approvalsEnabled: boolean;
-}): boolean {
-  return session.defaults != null && session.approvalsEnabled && !session.hasVanShell;
-}
-
-/** The screens a user without the van app may open; every other screen is a van screen. */
-const WITHOUT_VAN = new Set(["approvals", "approval-detail", "more", "pin", "login", "setup"]);
-
-/** Whether the route named `name` may be opened by a user without the van app. */
-export function routeAllowedWithoutVan(name: string | symbol | null | undefined): boolean {
-  return typeof name === "string" && WITHOUT_VAN.has(name);
-}
+// Who gets Approvals without the van screens: features/shell.ts.
 
 /** The text function the screens pass in (`t` from vue-i18n), so wording stays in the language files. */
 export type Translate = (key: string, named?: Record<string, unknown>) => string;

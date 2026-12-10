@@ -9,7 +9,6 @@ import {
   ageText,
   formatAmount,
   formatStamp,
-  approvalsOnly,
   areaCounts,
   blockedReason,
   filterSections,
@@ -17,7 +16,6 @@ import {
   isOverdue,
   itemKey,
   parseServerTime,
-  routeAllowedWithoutVan,
 } from "../inbox";
 import { BULK_MIXED_TYPES } from "../rules";
 import { flag, item } from "./fixtures";
@@ -210,60 +208,6 @@ describe("parseServerTime", () => {
     expect(parseServerTime("")).toBeNull();
     expect(parseServerTime("not a date")).toBeNull();
     expect(parseServerTime(undefined)).toBeNull();
-  });
-});
-
-describe("approvalsOnly", () => {
-  const on = { approvalsEnabled: true };
-
-  it("is for a signed-in user whose settings say no van app and who has approvals", () => {
-    expect(approvalsOnly({ defaults: { is_van_user: false }, hasVanShell: false, ...on })).toBe(true);
-  });
-
-  it("is not for a user who has the van app", () => {
-    expect(approvalsOnly({ defaults: { is_van_user: true }, hasVanShell: true, ...on })).toBe(false);
-  });
-
-  it("waits for the settings: unknown is not approvals-only", () => {
-    expect(approvalsOnly({ defaults: null, hasVanShell: false, ...on })).toBe(false);
-    expect(approvalsOnly({ defaults: null, hasVanShell: true, ...on })).toBe(false);
-  });
-
-  it("is never the answer on a site without approvals: nobody is trapped in a shell with nothing in it", () => {
-    expect(approvalsOnly({ defaults: { is_van_user: false }, hasVanShell: false, approvalsEnabled: false })).toBe(false);
-    expect(approvalsOnly({ defaults: { is_van_user: true }, hasVanShell: true, approvalsEnabled: false })).toBe(false);
-  });
-});
-
-describe("routeAllowedWithoutVan", () => {
-  it.each(["approvals", "approval-detail", "more", "pin", "login", "setup"])("allows %s", (name) => {
-    expect(routeAllowedWithoutVan(name)).toBe(true);
-  });
-
-  it.each([
-    "dashboard",
-    "customers",
-    "customer-detail",
-    "invoices",
-    "invoice-new",
-    "payment-new",
-    "leads",
-    "quotations",
-    "orders",
-    "returns",
-    "route-today",
-    "van-stock",
-    "sync-errors",
-    "sync-edit-entry",
-    "print-view",
-  ])("sends %s (a van screen) to approvals", (name) => {
-    expect(routeAllowedWithoutVan(name)).toBe(false);
-  });
-
-  it("does not allow an unnamed route", () => {
-    expect(routeAllowedWithoutVan(undefined)).toBe(false);
-    expect(routeAllowedWithoutVan(null)).toBe(false);
-    expect(routeAllowedWithoutVan(Symbol("x"))).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { approvalsOnly } from "@/features/approvals/inbox";
+import { withoutVan } from "@/features/shell";
 import { useSessionStore } from "@/stores/session";
 import { useApprovalsStore } from "@/stores/approvals";
 import { usePushStore } from "@/stores/push";
@@ -155,6 +155,13 @@ interface Link {
   badge?: number | null;
 }
 
+/** The Vehicle shortcut, for someone who drives one (sf_fleet). */
+const vehicleRow = computed<Link | null>(() =>
+  session.vehicleEnabled
+    ? { icon: "truck", label: t("vehicle.more.label"), sub: t("vehicle.more.sub"), to: "vehicle", tone: "primary" }
+    : null,
+);
+
 /** The Approvals shortcut, with how many wait; none on a site without approvals. */
 const approvalsRow = computed<Link | null>(() =>
   session.approvalsEnabled
@@ -170,9 +177,9 @@ const approvalsRow = computed<Link | null>(() =>
 );
 
 const links = computed<Link[]>(() => {
-  // No van setup: only what such a user can use. The van shortcuts open
-  // screens that read van endpoints.
-  if (approvalsOnly(session)) return approvalsRow.value ? [approvalsRow.value] : [];
+  // No van setup: only what such a user can use (their screens are tabs too).
+  // The van shortcuts open screens that read van endpoints.
+  if (withoutVan(session)) return [vehicleRow.value, approvalsRow.value].filter((row): row is Link => row !== null);
   const rows: Link[] = [
     { icon: "plus", label: "New invoice", sub: "Start a sale", to: "invoice-new", tone: "primary" },
     { icon: "user", label: "Leads", sub: "Prospects to follow up", to: "leads" },
@@ -185,6 +192,8 @@ const links = computed<Link[]>(() => {
   ];
   // Right after "New invoice": the second thing a van user who also approves reaches for.
   if (approvalsRow.value) rows.splice(1, 0, approvalsRow.value);
+  // A van salesman who also drives a vehicle of the fleet: their service requests.
+  if (vehicleRow.value) rows.push(vehicleRow.value);
   // When route planning is off, Van Stock owns the fourth nav tab, so
   // repeating it here would be dead weight. When it is on, Van Stock has no
   // tab of its own and this is its only entry point.
@@ -211,7 +220,7 @@ const links = computed<Link[]>(() => {
       <div class="identity">
         <strong class="truncate">{{ session.fullName || session.email }}</strong>
         <span class="muted xsmall truncate">{{ session.email }}</span>
-        <div v-if="session.defaults && !approvalsOnly(session)" class="van-chip">
+        <div v-if="session.defaults && !withoutVan(session)" class="van-chip">
           <Icon name="truck" :size="14" />
           <span>{{ session.defaults.van_code ?? "—" }}</span>
           <span v-if="session.defaults.default_warehouse" class="dot">·</span>

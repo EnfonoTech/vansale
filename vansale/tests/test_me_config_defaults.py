@@ -43,6 +43,7 @@ class TestIsSystemManager(SiteFreeCase):
         for name, value in _HELPERS.items():
             self._patch(f"vansale.api.me.{name}", return_value=value)
         self._patch("vansale.steelforce.approvals.is_available", return_value=False)
+        self.is_driver = self._patch("vansale.steelforce.vehicle.is_driver", return_value=False)
         self._patch("frappe.get_all", return_value=[])
         frappe.local.db.get_value.return_value = None  # no van configuration
         self.roles: list[str] = []
@@ -74,6 +75,12 @@ class TestIsSystemManager(SiteFreeCase):
         self.assertIs(defaults["is_system_manager"], False)
         self.assertIs(defaults["is_van_user"], True)
         self.assertIsNone(defaults["van_code"])
+
+    def test_the_vehicle_screen_follows_whether_the_user_drives_a_vehicle(self):
+        self.assertEqual(self._as("ali@example.com", "Van User")["vehicle"], {"enabled": False})
+        self.is_driver.return_value = True
+        self.assertEqual(self._as("driver@example.com")["vehicle"], {"enabled": True})
+        self.is_driver.assert_called_with("driver@example.com")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@
 import { createRouter, createWebHashHistory, createWebHistory } from "vue-router";
 import type { RouteRecordRaw } from "vue-router";
 import { useSessionStore } from "@/stores/session";
-import { approvalsOnly, routeAllowedWithoutVan } from "@/features/approvals/inbox";
+import { homeWithoutVan, routeAllowedWithoutVan, withoutVan } from "@/features/shell";
 import { isNative, needsSiteSetup } from "./platform";
 import { webBase } from "./web-base";
 
@@ -279,6 +279,13 @@ const routes: RouteRecordRaw[] = [
     props: (route) => ({ doctype: String(route.params.doctype), name: String(route.params.name) }),
   },
   {
+    // The driver's vehicle and service requests (sf_fleet); see features/shell.ts for who gets it.
+    path: "/vehicle",
+    name: "vehicle",
+    component: () => import("@/views/VehicleView.vue"),
+    meta: { requiresAuth: true, requiresPin: true },
+  },
+  {
     path: "/more",
     name: "more",
     component: () => import("@/views/MoreView.vue"),
@@ -327,11 +334,17 @@ router.beforeEach((to) => {
     return { name: "dashboard", replace: true };
   }
   // A user without the van app has no van screen to show: they read van
-  // endpoints. Their app is Approvals and More, and a stale history entry or a
-  // deep link to any other screen lands on Approvals. Decided only once the
-  // user's settings are known, so a van user is never sent away by a guess.
-  if (approvalsOnly(session) && !routeAllowedWithoutVan(to.name)) {
-    return { name: "approvals", replace: true };
+  // endpoints. Their app is their Vehicle and/or Approvals, and More; a stale
+  // history entry or a deep link to any other screen lands on their first
+  // screen. Decided only once the user's settings are known, so a van user is
+  // never sent away by a guess.
+  if (withoutVan(session) && !routeAllowedWithoutVan(to.name)) {
+    return { name: homeWithoutVan(session), replace: true };
+  }
+  // The Vehicle screen is only for someone who drives one (a stale history
+  // entry must not open it for anyone else).
+  if (to.name === "vehicle" && session.defaults && !session.vehicleEnabled) {
+    return { name: withoutVan(session) ? homeWithoutVan(session) : "dashboard", replace: true };
   }
   return true;
 });

@@ -172,7 +172,7 @@ def config_defaults() -> dict:
     if company:
         currency = frappe.db.get_value("Company", company, "default_currency")
 
-    from vansale.steelforce import approvals
+    from vansale.steelforce import approvals, vehicle
 
     return {
         "user": user_doc.name,
@@ -213,6 +213,8 @@ def config_defaults() -> dict:
         "customer_form": customer_form_config(company),
         "selling_flow": selling_flow(user),
         "approvals": {"enabled": approvals.is_available()},
+        # The Vehicle screen (sf_fleet): the user is the Employee on a Vehicle.
+        "vehicle": {"enabled": vehicle.is_driver(user)},
         "loyalty": loyalty_settings(company, user),
         # sf_trading runs next to the app (its credit / approval rules need a connection).
         "steelforce": steelforce_rules_active(),

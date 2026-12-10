@@ -39,5 +39,77 @@
     "online": "Online",
     "try_again": "Try again",
     "cancel": "Cancel"
+  },
+  "vehicle": {
+    "title": "My Vehicle",
+    "offline": "Needs a connection. Connect to the internet and try again.",
+    "failed": "Could not reach the server. Try again.",
+    "retry": "Try again",
+    "none": "No vehicle is assigned to you.",
+    "noneHint": "Ask the fleet manager to set you as the driver (Employee) on your vehicle.",
+    "odometer": "Odometer",
+    "yesterday": "Yesterday",
+    "week": "Last 7 days",
+    "seen": "Last seen {when}",
+    "map": "Map",
+    "request": "Request service",
+    "refresh": "Refresh",
+    "requests": "My requests",
+    "noRequests": "No requests yet.",
+    "form": {
+      "title": "Request service",
+      "vehicle": "Vehicle",
+      "type": "What is needed",
+      "choose": "Choose…",
+      "priority": "How urgent",
+      "odometer": "Odometer (km)",
+      "odometerHint": "Leave empty to use the reading from the tracker.",
+      "description": "What is wrong",
+      "descriptionHint": "Noise from the front brakes, warning light on…",
+      "photos": "Photos ({count} of {max})",
+      "removePhoto": "Remove photo",
+      "addPhoto": "Add photo",
+      "close": "Close",
+      "send": "Send request",
+      "sending": "Sending…",
+      "sent": "Request {name} sent to the fleet manager.",
+      "photosFailed": "Request {name} was sent, but {count} photo(s) could not be added.",
+      "problem": {
+        "vehicle": "Choose the vehicle.",
+        "type": "Choose what is needed.",
+        "description": "Say what is wrong with the vehicle.",
+        "odometer": "Enter the odometer as whole kilometres, or leave it empty.",
+        "photos": "At most {max} photos."
+      }
+    },
+    "cancel": {
+      "button": "Cancel request",
+      "title": "Cancel this request?",
+      "message": "{name} will be withdrawn and the fleet manager told.",
+      "confirm": "Cancel request",
+      "keep": "Keep it",
+      "done": "Request {name} cancelled."
+    },
+    "facts": {
+      "asked": "Asked",
+      "scheduled": "Scheduled",
+      "completed": "Completed",
+      "photos": "Photos",
+      "remarks": "Fleet manager:"
+    },
+    "tracker": {
+      "moving": "Moving",
+      "parked": "Parked",
+      "stale": "Not heard from",
+      "noPosition": "No position",
+      "syncLate": "Sync late",
+      "unknownTracker": "Tracker not found"
+    },
+    "more": {
+      "label": "My vehicle",
+      "sub": "Service requests, odometer"
+    },
+    "nav": "Vehicle",
+    "km": "{value} km"
   }
 }
