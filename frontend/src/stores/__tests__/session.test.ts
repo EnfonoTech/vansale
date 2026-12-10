@@ -174,3 +174,38 @@ describe("withoutVan with the session store", () => {
     expect(withoutVan(session)).toBe(false);
   });
 });
+
+describe("impersonation", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  it("asks no PIN and offers no PIN change while impersonating", () => {
+    const session = useSessionStore();
+    session.setLogin({ user: "driver@example.com", fullName: "Driver", email: "driver@example.com", impersonatedBy: "Administrator" });
+    session.setRequirePin(true);
+    expect(session.impersonating).toBe(true);
+    expect(session.pinStillValid).toBe(true);
+    expect(session.pinRequired).toBe(false);
+  });
+
+  it("a sign-in of the user's own ends it", () => {
+    const session = useSessionStore();
+    session.setLogin({ user: "driver@example.com", fullName: "Driver", email: "driver@example.com", impersonatedBy: "Administrator" });
+    session.setLogin({ user: "driver@example.com", fullName: "Driver", email: "driver@example.com" });
+    session.setRequirePin(true);
+    expect(session.impersonatedBy).toBeNull();
+    expect(session.pinStillValid).toBe(false);
+    expect(session.pinRequired).toBe(true);
+  });
+
+  it("is kept across a reload and forgotten at logout", () => {
+    const session = useSessionStore();
+    session.setLogin({ user: "driver@example.com", fullName: "Driver", email: "driver@example.com", impersonatedBy: "Administrator" });
+    setActivePinia(createPinia());
+    expect(useSessionStore().impersonatedBy).toBe("Administrator");
+    useSessionStore().logout();
+    expect(useSessionStore().impersonatedBy).toBeNull();
+  });
+});

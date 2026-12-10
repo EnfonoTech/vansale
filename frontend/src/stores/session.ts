@@ -37,6 +37,13 @@ interface Persisted {
    * overwrote the existing one. null = unknown (sessions from older builds).
    */
   hasPin: boolean | null;
+  /**
+   * The Administrator impersonating `user` from the desk (User > Impersonate),
+   * else null. The web app follows the browser's session (app/web-session.ts);
+   * while impersonating there is no PIN: it is the user's own lock, and the
+   * Administrator is already signed in on the desk.
+   */
+  impersonatedBy: string | null;
 }
 
 function loadPersisted(): Persisted {
@@ -59,6 +66,7 @@ function initial(): Persisted {
     defaults: null,
     requirePin: true,
     hasPin: null,
+    impersonatedBy: null,
   };
 }
 
@@ -70,11 +78,15 @@ export const useSessionStore = defineStore("session", {
   state: (): Persisted => loadPersisted(),
   getters: {
     isAuthenticated: (s) => Boolean(s.user),
-    /** False when the admin turned PIN unlock off for this user or van. */
-    pinRequired: (s) => s.requirePin !== false,
+    /** Someone else is acting as this user (desk impersonation). */
+    impersonating: (s) => Boolean(s.impersonatedBy),
+    /** False when the admin turned PIN unlock off for this user or van, or while impersonating. */
+    pinRequired: (s) => !s.impersonatedBy && s.requirePin !== false,
     // A disabled PIN is always "valid" — the guard must not bounce the user
     // to a screen that would ask for a PIN they were never asked to set.
+    // Nor is the PIN asked while impersonating: it is the user's own lock.
     pinStillValid: (s) =>
+      Boolean(s.impersonatedBy) ||
       s.requirePin === false ||
       (s.pinVerifiedAt !== null && Date.now() - s.pinVerifiedAt < PIN_WINDOW_MS),
     defaultWarehouse: (s) => s.defaults?.default_warehouse ?? null,
@@ -162,10 +174,12 @@ export const useSessionStore = defineStore("session", {
     returnReasons: (s) => (s.defaults?.selling_flow?.return_reasons?.length ? s.defaults.selling_flow.return_reasons : null),
   },
   actions: {
-    setLogin(payload: { user: string; fullName: string; email: string; language?: string }) {
+    setLogin(payload: { user: string; fullName: string; email: string; language?: string; impersonatedBy?: string | null }) {
       this.user = payload.user;
       this.fullName = payload.fullName;
       this.email = payload.email;
+      // A sign-in is the user's own unless the session says otherwise.
+      this.impersonatedBy = payload.impersonatedBy ?? null;
       if (payload.language) this.language = payload.language;
       persist(this.$state);
     },

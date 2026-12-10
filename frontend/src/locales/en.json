@@ -111,5 +111,16 @@
     },
     "nav": "Vehicle",
     "km": "{value} km"
+  },
+  "impersonation": {
+    "banner": "Impersonating {user}",
+    "stop": "Stop",
+    "stopTitle": "Stop impersonating?",
+    "stopMessage": "This signs you out here and on the desk, like the desk's Log out.",
+    "stopConfirm": "Sign out",
+    "cancel": "Cancel",
+    "syncFirstTitle": "Sync first",
+    "syncFirst": "{count} item(s) of this user are still waiting to reach the server. Let them sync before you stop.",
+    "close": "Close"
   }
 }

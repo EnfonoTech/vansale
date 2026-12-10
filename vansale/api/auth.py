@@ -28,6 +28,7 @@ try:
 except ImportError:  # pragma: no cover — bench env always has bcrypt via requirements
     bcrypt = None  # type: ignore[assignment]
 
+from vansale.utils.impersonation import impersonated_by
 from vansale.utils.secrets import get_or_create_stable_secret
 
 _PIN_MIN = 4
@@ -84,6 +85,16 @@ def _record_pin_failure(user: str) -> None:
 
 def _clear_pin_failures(user: str) -> None:
     frappe.cache().delete_value(_pin_failure_key(user))
+
+
+def _refuse_pin_change_when_impersonating() -> None:
+    """The PIN is the user's own lock on the app. Someone impersonating them
+    (desk: User > Impersonate) must not set or replace it."""
+    if impersonated_by():
+        frappe.throw(
+            _("A PIN cannot be set or changed while impersonating another user."),
+            frappe.PermissionError,
+        )
 
 
 def _resolve_user(email: str) -> str:
@@ -145,6 +156,7 @@ def setup_pin(pin: str):
     user = frappe.session.user
     if user == "Guest":
         frappe.throw(_("Login required"), frappe.AuthenticationError)
+    _refuse_pin_change_when_impersonating()
 
     hashed = bcrypt.hashpw(pin.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
@@ -232,6 +244,7 @@ def change_pin(old_pin: str, new_pin: str):
     user = frappe.session.user
     if user == "Guest":
         frappe.throw(_("Login required"), frappe.AuthenticationError)
+    _refuse_pin_change_when_impersonating()
 
     pin_doc_name = frappe.db.get_value("Vansale Pin", {"user": user}, "name")
     if not pin_doc_name:
@@ -346,6 +359,35 @@ def ping():
         "user": frappe.session.user,
         "full_name": frappe.db.get_value("User", frappe.session.user, "full_name"),
         "timestamp": str(now_datetime()),
+    }
+
+
+@frappe.whitelist(methods=["GET"])
+def whoami():
+    """Who this browser's Frappe session belongs to, for the web app to follow.
+
+    The desk and the web app share one session cookie. Signing in on the desk
+    as someone else, or the Administrator impersonating a user (User >
+    Impersonate), changes who every call runs as. The web app asks this when
+    the cookie names a different user than the one it saved, and switches to
+    them, as the HRMS app does. `impersonated_by` is the Administrator while
+    impersonating, else None.
+
+    No API token is returned: the web app runs on the cookie, and a token
+    would outlive the impersonation.
+    """
+    user = frappe.session.user
+    if not user or user == "Guest":
+        frappe.throw(_("Login required"), frappe.AuthenticationError)
+    info = frappe.db.get_value("User", user, ["full_name", "email", "language"], as_dict=True) or {}
+    return {
+        "user": user,
+        "full_name": info.get("full_name") or user,
+        "email": info.get("email") or user,
+        "language": info.get("language") or "en",
+        "has_pin": bool(frappe.db.exists("Vansale Pin", {"user": user})),
+        "require_pin": _require_pin_for(user),
+        "impersonated_by": impersonated_by(),
     }
 
 

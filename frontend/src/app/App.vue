@@ -14,6 +14,9 @@ import { warmCaches } from "@/offline/warm";
 import { useSyncStore } from "@/stores/sync";
 import { useToastStore } from "@/stores/toasts";
 import { SESSION_EXPIRED_EVENT } from "@/app/frappe";
+import { isNative } from "@/app/platform";
+import { cookieChanged, cookieUser } from "@/app/web-session";
+import ImpersonationBar from "@/components/ImpersonationBar.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -121,7 +124,15 @@ onMounted(() => {
 
   // Web PWA: the tab coming back into view is the same signal.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && session.isAuthenticated) {
+    if (document.visibilityState !== "visible") return;
+    // Someone else signed in on the desk, or an impersonation began or ended,
+    // while this tab was away: start again, and the start follows the session
+    // (main.ts → app/web-session.ts). Nothing of the old user stays on screen.
+    if (!isNative() && cookieChanged({ user: session.user, impersonatedBy: session.impersonatedBy }, cookieUser())) {
+      window.location.reload();
+      return;
+    }
+    if (session.isAuthenticated) {
       void session.refreshDefaults();
       syncPending();
       refreshApprovalsBadge();
@@ -165,6 +176,7 @@ function gotoRoute() {
 
 <template>
   <div class="app-root" :class="{ 'app-root--wide': route.meta.wide }">
+    <ImpersonationBar v-if="session.impersonating" />
     <TopAppBar v-if="isChrome" />
     <main class="app-main" :class="{ 'app-main--chrome': isChrome }">
       <RouterView v-slot="{ Component }">

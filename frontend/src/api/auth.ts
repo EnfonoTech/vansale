@@ -59,6 +59,22 @@ export async function changePin(oldPin: string, newPin: string): Promise<void> {
   });
 }
 
+/** Who the browser's Frappe session belongs to (web): see `app/web-session.ts`. */
+export interface WhoAmI {
+  user: string;
+  full_name: string;
+  email: string;
+  language: string;
+  has_pin: boolean;
+  require_pin: boolean;
+  /** The Administrator impersonating this user from the desk, else null. */
+  impersonated_by: string | null;
+}
+
+export async function whoami(): Promise<WhoAmI> {
+  return apiCall<WhoAmI>("GET", "vansale.api.auth.whoami", undefined, 8_000);
+}
+
 export async function ping(): Promise<{ user: string; full_name: string }> {
   return apiCall("GET", "vansale.api.auth.ping");
 }

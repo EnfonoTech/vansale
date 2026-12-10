@@ -32,6 +32,7 @@ from frappe.utils import cint, cstr, get_url, now_datetime
 
 from vansale.steelforce import approvals
 from vansale.steelforce.approvals import PM_ACTION
+from vansale.utils.impersonation import impersonated_by
 
 SUBSCRIPTION = "Vansale Push Subscription"
 PRIVATE_KEY_CONF = "vansale_vapid_private_key"
@@ -213,6 +214,13 @@ def push_subscribe(endpoint: str, p256dh: str, auth: str, user_agent: str = "") 
     already stored for someone else moves to the signed-in user (same device,
     another person signed in). Keeps the user's newest 10."""
     user = _session_user()
+    # The Administrator impersonating a user would get that user's approvals on
+    # their own browser, long after the impersonation ended.
+    if impersonated_by():
+        frappe.throw(
+            _("Notifications cannot be turned on while impersonating another user."),
+            frappe.PermissionError,
+        )
     if not is_enabled():
         frappe.throw(_("Notifications are not available on this site"))
     endpoint, p256dh, auth = cstr(endpoint).strip(), cstr(p256dh).strip(), cstr(auth).strip()
