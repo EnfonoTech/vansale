@@ -33,11 +33,14 @@ export async function listMine(
   limit = 50,
   customer?: string,
   search?: string,
+  /** Only collections still waiting for the office (drafts), oldest first. */
+  awaiting = false,
 ): Promise<Array<Record<string, unknown>>> {
   const qs = new URLSearchParams();
   qs.set("limit", String(limit));
   if (customer) qs.set("customer", customer);
   if (search) qs.set("search", search);
+  if (awaiting) qs.set("awaiting", "1");
   return apiCall("GET", `vansale.api.payment.list_mine?${qs.toString()}`);
 }
 

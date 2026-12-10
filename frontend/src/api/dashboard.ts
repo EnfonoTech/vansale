@@ -5,6 +5,8 @@ export interface TodayCollection {
   amount: number;
   /** Collected today but still draft Payment Entries (awaiting office). */
   pending?: number;
+  /** All the user's draft collections, any date (awaiting office). */
+  awaiting?: { amount: number; count: number; oldest: string | null };
   by_mode: Array<{ mode: string; amount: number; count: number }>;
 }
 /** Home screen customer card: the user's customers, ledger balances. */

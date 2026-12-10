@@ -506,7 +506,9 @@ def submit_draft(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def list_mine(limit: int = 50, customer: Optional[str] = None, search: Optional[str] = None) -> list[dict]:
+def list_mine(
+    limit: int = 50, customer: Optional[str] = None, search: Optional[str] = None, awaiting: int = 0
+) -> list[dict]:
     """Payment Entries visible to this user.
 
     Van users see Payment Entries they created (owner = session.user) —
@@ -518,6 +520,9 @@ def list_mine(limit: int = 50, customer: Optional[str] = None, search: Optional[
     is_admin = is_office_user(default_roles={"System Manager", "Van Manager", "Accounts Manager"})
 
     filters: dict = {"docstatus": ["<", 2]}  # drafts + submitted (not cancelled)
+    if cint(awaiting):
+        # Collections still waiting for the office (drafts), oldest first.
+        filters.update({"docstatus": 0, "payment_type": "Receive"})
     if customer:
         filters["party"] = customer
     if not is_admin:
@@ -539,7 +544,7 @@ def list_mine(limit: int = 50, customer: Optional[str] = None, search: Optional[
             "name", "party", "party_name", "paid_amount", "mode_of_payment",
             "posting_date", "modified", "docstatus", "status", "payment_type",
         ],
-        order_by="posting_date desc, modified desc",
+        order_by="posting_date asc, modified asc" if cint(awaiting) else "posting_date desc, modified desc",
         limit=int(limit),
     )
     titles = customer_titles([r["party"] for r in rows])

@@ -181,6 +181,23 @@ function onActivityClick(row: ActivityRow) {
       </button>
     </section>
 
+    <!-- All collections the office has not approved yet, any date (the
+         card above is today's). Tap: the list, oldest first. -->
+    <section v-if="(collection?.awaiting?.count ?? 0) > 0" class="card awaiting" role="button" tabindex="0"
+             @click="router.push({ name: 'payments', query: { awaiting: '1' } })"
+             @keyup.enter="router.push({ name: 'payments', query: { awaiting: '1' } })">
+      <span class="aw-icon"><Icon name="clock" :size="16" /></span>
+      <div class="aw-body">
+        <span class="aw-label">Awaiting office approval</span>
+        <span class="muted xsmall">
+          {{ collection?.awaiting?.count }} collection{{ collection?.awaiting?.count === 1 ? "" : "s" }}<template
+            v-if="collection?.awaiting?.oldest"> · oldest {{ collection.awaiting.oldest }}</template>
+        </span>
+      </div>
+      <strong class="aw-amt"><SarSymbol :code="currency" />{{ fmt(collection?.awaiting?.amount) }}</strong>
+      <Icon name="chevron-right" :size="16" class="muted" />
+    </section>
+
     <section class="card stack overview" role="button" tabindex="0"
              @click="router.push({ name: 'customers' })" @keyup.enter="router.push({ name: 'customers' })">
       <div class="section-head">
@@ -320,6 +337,21 @@ function onActivityClick(row: ActivityRow) {
 .section-head { display: flex; align-items: center; justify-content: space-between; }
 
 .overview { cursor: pointer; }
+/* One slim row: it is one figure, not a section. */
+.awaiting {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
+  padding: 0.55rem 0.75rem; cursor: pointer; border-inline-start: 4px solid var(--warning);
+}
+.awaiting:active { transform: scale(0.99); }
+.aw-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--warning-soft); color: var(--warning);
+}
+.aw-body { display: flex; flex-direction: column; gap: 0; min-width: 0; line-height: 1.25; }
+.aw-label { font-size: var(--text-sm); font-weight: 600; }
+.aw-body .xsmall { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-amt { font-size: var(--text-base); font-variant-numeric: tabular-nums; color: var(--warning); white-space: nowrap; }
 .overview:active { transform: scale(0.99); }
 .ov-grid {
   display: grid;

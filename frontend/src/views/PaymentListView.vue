@@ -5,8 +5,8 @@
  * edit or delete. Submitted entries are read-only from here — tap
  * opens the receipt view where Print is available.
  */
-import { onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { listMine } from "@/api/payment";
 import { useSessionStore } from "@/stores/session";
 import Icon from "@/components/Icon.vue";
@@ -15,6 +15,10 @@ import SarSymbol from "@/components/SarSymbol.vue";
 import CustomerName from "@/components/CustomerName.vue";
 
 const router = useRouter();
+const route = useRoute();
+// ?awaiting=1 (from Home): only collections still waiting for the office.
+const awaiting = computed(() => route.query.awaiting === "1");
+watch(awaiting, () => { rows.value = []; void load(); });
 const session = useSessionStore();
 const rows = ref<Array<Record<string, unknown>>>([]);
 const err = ref("");
@@ -36,17 +40,17 @@ async function load() {
   const term = search.value.trim();
   try {
     const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!term && raw && rows.value.length === 0) {
+    if (!term && !awaiting.value && raw && rows.value.length === 0) {
       rows.value = JSON.parse(raw);
     }
   } catch { /* ignore */ }
 
   loading.value = rows.value.length === 0;
   try {
-    const fresh = await listMine(50, undefined, term || undefined);
+    const fresh = await listMine(awaiting.value ? 200 : 50, undefined, term || undefined, awaiting.value);
     rows.value = fresh;
     // The snapshot is the unfiltered list only.
-    if (!term) {
+    if (!term && !awaiting.value) {
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(fresh)); } catch { /* quota */ }
     }
   } catch (e) {
@@ -74,6 +78,8 @@ function tone(docstatus: unknown, status: unknown): string {
   return "success";
 }
 
+const awaitingTotal = computed(() => rows.value.reduce((t, r) => t + (Number(r.paid_amount) || 0), 0));
+
 function statusLabel(docstatus: unknown, status: unknown): string {
   if (Number(docstatus) === 0) return "Draft";
   return String(status || "Submitted");
@@ -91,6 +97,16 @@ function statusLabel(docstatus: unknown, status: unknown): string {
       </button>
     </div>
 
+    <div v-if="awaiting" class="filter-row">
+      <span class="pill" data-tone="warning">
+        <Icon name="clock" :size="14" /> Awaiting office approval
+        <template v-if="rows.length"> · {{ rows.length }} · <SarSymbol :code="session.currency" />{{ fmt(awaitingTotal) }}</template>
+      </span>
+      <button type="button" class="link-btn" @click="router.replace({ name: 'payments' })">
+        <Icon name="x" :size="13" /> Show all
+      </button>
+    </div>
+
     <p v-if="err" class="error">{{ err }}</p>
 
     <div v-if="loading && rows.length === 0" class="stack">
@@ -102,6 +118,11 @@ function statusLabel(docstatus: unknown, status: unknown): string {
       <Icon name="search" :size="32" class="empty-icon" />
       <strong>No matches</strong>
       <span class="muted">Nothing found for “{{ search.trim() }}”.</span>
+    </div>
+    <div v-else-if="rows.length === 0 && awaiting" class="empty">
+      <Icon name="check" :size="32" class="empty-icon" />
+      <strong>Nothing awaiting the office</strong>
+      <span class="muted">Every collection has been approved.</span>
     </div>
     <div v-else-if="rows.length === 0" class="empty">
       <Icon name="payment" :size="32" class="empty-icon" />
@@ -138,6 +159,8 @@ function statusLabel(docstatus: unknown, status: unknown): string {
 </template>
 
 <style scoped>
+.filter-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.link-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; color: var(--primary); font-size: var(--text-sm); font-weight: 600; }
 .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
 .new-btn { height: 2.75rem; min-height: 0; padding: 0 0.95rem; white-space: nowrap; }
 
